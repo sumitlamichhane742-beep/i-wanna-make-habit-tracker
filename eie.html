@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HabitPro | Premium Tracker</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for progress visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Canvas Confetti for premium celebrations -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .habit-row:hover .delete-btn { opacity: 1; }
+
+        .custom-checkbox:checked {
+            background-color: #10b981;
+            border-color: #10b981;
+        }
+
+        /* Smooth Transitions */
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Toast Notification Styles */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- ONBOARDING OVERLAY -->
+    <div id="onboarding-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 hidden">
+        <div class="glass-card p-8 rounded-3xl w-full max-w-md border border-slate-700 fade-in">
+            <div class="flex justify-center mb-6 text-emerald-400">
+                <i data-lucide="sparkles" class="w-12 h-12"></i>
+            </div>
+            <h2 class="text-3xl font-bold text-center mb-2">Welcome to HabitPro</h2>
+            <p class="text-slate-400 text-center mb-8">Start your journey to a better you. What should we call you?</p>
+            
+            <form id="onboarding-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-1">First Name</label>
+                    <input type="text" id="first-name" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-1">Surname</label>
+                    <input type="text" id="surname" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+                <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-xl transition duration-300 transform hover:scale-[1.02]">
+                    Get Started
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div id="main-dashboard" class="max-w-5xl mx-auto px-4 pt-8 hidden">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-4">
+            <div>
+                <h1 class="text-4xl font-bold tracking-tight">Hello, <span id="user-display-name" class="text-emerald-400">User</span>!</h1>
+                <p id="today-date-string" class="text-slate-400 font-medium"></p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="openAddModal()" class="bg-emerald-500 hover:bg-emerald-600 px-6 py-3 rounded-2xl font-bold flex items-center gap-2 transition shadow-lg shadow-emerald-900/20">
+                    <i data-lucide="plus" class="w-5 h-5"></i> Add Habit
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Habit List (Left 2 Columns) -->
+            <div class="lg:col-span-2 space-y-6">
+                <div class="glass-card rounded-3xl p-6 overflow-hidden">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-xl font-bold flex items-center gap-2">
+                            <i data-lucide="list-checks" class="text-emerald-400"></i> My Habits
+                        </h3>
+                        <div class="flex gap-8 text-xs font-bold text-slate-500 uppercase tracking-widest">
+                            <span class="w-16 text-center">Yesterday</span>
+                            <span class="w-16 text-center text-emerald-400">Today</span>
+                            <span class="w-16 text-center">Tomorrow</span>
+                        </div>
+                    </div>
+                    
+                    <div id="habit-container" class="space-y-4">
+                        <!-- Habits injected here -->
+                    </div>
+                </div>
+
+                <!-- Yesterday's Summary -->
+                <div class="glass-card rounded-3xl p-6 border-l-4 border-l-blue-500">
+                    <div class="flex items-center gap-4">
+                        <div class="bg-blue-500/20 p-3 rounded-2xl">
+                            <i data-lucide="history" class="text-blue-400"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold">Yesterday's Review</h4>
+                            <p id="yesterday-summary-text" class="text-slate-400 text-sm italic"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats & Progress (Right Column) -->
+            <div class="space-y-6">
+                <div class="glass-card rounded-3xl p-8 flex flex-col items-center">
+                    <h3 class="text-xl font-bold mb-6 w-full text-left">Today's Progress</h3>
+                    <div class="relative w-full aspect-square max-w-[240px]">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                    <div class="mt-6 text-center">
+                        <p id="stats-readout" class="text-lg font-semibold"></p>
+                        <p id="percentage-readout" class="text-3xl font-black text-emerald-400 mt-1">0%</p>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-3xl p-6">
+                    <h4 class="font-bold mb-4 flex items-center gap-2">
+                        <i data-lucide="info" class="w-4 h-4 text-slate-400"></i> Logic Rules
+                    </h4>
+                    <ul class="text-sm text-slate-400 space-y-2">
+                        <li class="flex items-start gap-2">
+                            <i data-lucide="lock" class="w-4 h-4 mt-0.5 text-red-400"></i>
+                            Yesterday is locked for integrity.
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i data-lucide="unlock" class="w-4 h-4 mt-0.5 text-emerald-400"></i>
+                            Plan ahead by checking tomorrow!
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        // --- DATA MANAGEMENT ---
+        let habits = JSON.parse(localStorage.getItem('habitpro_habits')) || [];
+        let user = JSON.parse(localStorage.getItem('habitpro_user')) || null;
+        let chartInstance = null;
+
+        // Date Helpers
+        const getISO = (date) => date.toISOString().split('T')[0];
+        const todayStr = getISO(new Date());
+        const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = getISO(yesterday);
+        const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = getISO(tomorrow);
+
+        // --- APP INITIALIZATION ---
+        function init() {
+            lucide.createIcons();
+            if (!user) {
+                document.getElementById('onboarding-screen').classList.remove('hidden');
+            } else {
+                showDashboard();
+            }
+            updateDateDisplay();
+        }
+
+        function showDashboard() {
+            document.getElementById('onboarding-screen').classList.add('hidden');
+            document.getElementById('main-dashboard').classList.remove('hidden');
+            document.getElementById('user-display-name').innerText = user.firstName;
+            renderHabits();
+            updateStats();
+        }
+
+        function updateDateDisplay() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('today-date-string').innerText = new Date().toLocaleDateString(undefined, options);
+        }
+
+        // --- ONBOARDING ---
+        document.getElementById('onboarding-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            user = {
+                firstName: document.getElementById('first-name').value,
+                surname: document.getElementById('surname').value
+            };
+            localStorage.setItem('habitpro_user', JSON.stringify(user));
+            showDashboard();
+        });
+
+        // --- HABIT ACTIONS ---
+        function openAddModal() {
+            const name = prompt("What's the new habit?");
+            if (name && name.trim().length > 0) {
+                const newHabit = {
+                    id: Date.now(),
+                    name: name.trim(),
+                    completions: {} // Format: { "2023-10-25": true }
+                };
+                habits.push(newHabit);
+                saveAndRefresh();
+            }
+        }
+
+        function deleteHabit(id) {
+            if(confirm("Delete this habit forever?")) {
+                habits = habits.filter(h => h.id !== id);
+                saveAndRefresh();
+            }
+        }
+
+        function toggleHabit(id, dateStr, isYesterday) {
+            if (isYesterday) return; // Strict Lock Rule
+
+            const habit = habits.find(h => h.id === id);
+            const wasCompleted = !!habit.completions[dateStr];
+            
+            habit.completions[dateStr] = !wasCompleted;
+
+            if (!wasCompleted) {
+                showToast("Great job! Keep it up!", "success");
+                triggerConfetti();
+            }
+
+            saveAndRefresh();
+        }
+
+        function saveAndRefresh() {
+            localStorage.setItem('habitpro_habits', JSON.stringify(habits));
+            renderHabits();
+            updateStats();
+        }
+
+        // --- UI RENDERING ---
+        function renderHabits() {
+            const container = document.getElementById('habit-container');
+            container.innerHTML = '';
+
+            if (habits.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12">
+                        <p class="text-slate-500">No habits added yet. Click 'Add Habit' to start.</p>
+                    </div>`;
+                return;
+            }
+
+            habits.forEach(habit => {
+                const isYest = !!habit.completions[yesterdayStr];
+                const isToday = !!habit.completions[todayStr];
+                const isTom = !!habit.completions[tomorrowStr];
+
+                const row = document.createElement('div');
+                row.className = 'habit-row flex items-center justify-between p-4 rounded-2xl bg-slate-800/40 border border-slate-700/50 transition fade-in';
+                row.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <button onclick="deleteHabit(${habit.id})" class="delete-btn opacity-0 text-slate-600 hover:text-red-400 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <span class="font-semibold text-slate-200">${habit.name}</span>
+                    </div>
+                    <div class="flex gap-8">
+                        <div class="w-16 flex justify-center">
+                            <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center ${isYest ? 'bg-slate-600 border-slate-600' : 'border-slate-700'} opacity-50 cursor-not-allowed">
+                                ${isYest ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+                            </div>
+                        </div>
+                        <div class="w-16 flex justify-center">
+                            <button onclick="toggleHabit(${habit.id}, '${todayStr}', false)" 
+                                class="w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${isToday ? 'bg-emerald-500 border-emerald-500 scale-110 shadow-lg shadow-emerald-500/20' : 'border-slate-600 hover:border-emerald-500'}">
+                                ${isToday ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+                            </button>
+                        </div>
+                        <div class="w-16 flex justify-center">
+                            <button onclick="toggleHabit(${habit.id}, '${tomorrowStr}', false)" 
+                                class="w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${isTom ? 'bg-emerald-500 border-emerald-500' : 'border-slate-600 hover:border-emerald-500'}">
+                                ${isTom ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+            lucide.createIcons();
+        }
+
+        // --- ANALYTICS & CHART ---
+        function updateStats() {
+            const total = habits.length;
+            const completedToday = habits.filter(h => h.completions[todayStr]).length;
+            const remaining = total - completedToday;
+            const percentage = total === 0 ? 0 : Math.round((completedToday / total) * 100);
+
+            // Update Text
+            document.getElementById('stats-readout').innerText = `${completedToday} of ${total} habits completed — ${remaining} remaining`;
+            document.getElementById('percentage-readout').innerText = `${percentage}%`;
+
+            // Yesterday Logic
+            const completedYesterday = habits.filter(h => h.completions[yesterdayStr]).length;
+            const yestPercent = total === 0 ? 0 : Math.round((completedYesterday / total) * 100);
+            document.getElementById('yesterday-summary-text').innerText = 
+                total === 0 ? "Add habits to see history." : `Yesterday you completed ${yestPercent}% of your goals.`;
+
+            // Update Chart
+            updateChart(completedToday, remaining);
+        }
+
+        function updateChart(done, left) {
+            const ctx = document.getElementById('progressChart').getContext('2d');
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            if (habits.length === 0) {
+                done = 0; left = 1; // Show empty state
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [done, left],
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    cutout: '80%',
+                    plugins: {
+                        tooltip: { enabled: false },
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        // --- PREMIUM EFFECTS ---
+        function triggerConfetti() {
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#10b981', '#34d399', '#ffffff']
+            });
+        }
+
+        function showToast(message, type) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `flex items-center gap-2 px-6 py-3 rounded-2xl shadow-2xl glass-card border-l-4 border-l-emerald-500 mb-3 fade-in`;
+            toast.innerHTML = `
+                <i data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
+                <span class="font-bold text-sm">${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.5s ease';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // Boot the app
+        window.onload = init;
+    </script>
+</body>
+</html>
